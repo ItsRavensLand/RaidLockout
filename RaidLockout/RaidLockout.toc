@@ -1,0 +1,8 @@
+## Interface: 30300
+## Title: |cff00e5ffRaidLockout|r
+## Notes: Clean visual tracker for Active (Locked), Expired, and Available WotLK 3.3.5a Raids & Heroics.
+## Author: Council of Nerds
+## Version: 1.0.0
+## SavedVariables: RaidLockoutDB
+
+RaidLockout.lua
