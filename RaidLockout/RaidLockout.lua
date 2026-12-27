@@ -430,7 +430,8 @@ function RL:CreateUI()
 	local f = CreateFrame("Frame", "RaidLockoutFrame", UIParent)
 	f:SetSize(W, H)
 	f:SetPoint("CENTER", UIParent, "CENTER", 0, 30)
-	f:SetFrameStrata("DIALOG")
+	f:SetFrameStrata("HIGH")
+	f:SetToplevel(true)
 	f:SetMovable(true)
 	f:EnableMouse(true)
 	f:RegisterForDrag("LeftButton")
@@ -442,7 +443,7 @@ function RL:CreateUI()
 		RaidLockoutDB = RaidLockoutDB or {}
 		RaidLockoutDB.pos = { p, rp, x, y }
 	end)
-	ApplyBox(f, 0.96)
+	ApplyBox(f, 1.0)
 	f:Hide()
 	tinsert(UISpecialFrames, "RaidLockoutFrame")
 	self.frame = f
@@ -457,7 +458,8 @@ function RL:CreateUI()
 
 	-- Only tick countdowns while the window is open
 	local tickAccum = 0
-	f:SetScript("OnShow", function()
+	f:SetScript("OnShow", function(self)
+		self:Raise()
 		tickAccum = 0
 		RL:RequestUpdate(true)
 		RL:RefreshUI()
@@ -563,8 +565,8 @@ function RL:CreateUI()
 	local listBox = CreateFrame("Frame", nil, f)
 	listBox:SetSize(W - 20, VISIBLE_ROWS * ROW_HEIGHT + 4)
 	listBox:SetPoint("TOPLEFT", colBar, "BOTTOMLEFT", 0, -2)
-	ApplyBox(listBox, 0.96)
-	listBox:SetBackdropColor(0.05, 0.05, 0.07, 0.96)
+	ApplyBox(listBox, 1.0)
+	listBox:SetBackdropColor(0.05, 0.05, 0.07, 1.0)
 
 	local function HandleScroll(_, delta)
 		local rowsData = RL:BuildDisplayRows()
