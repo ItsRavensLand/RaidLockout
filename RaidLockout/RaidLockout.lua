@@ -11,10 +11,24 @@ local floor, max, min = math.floor, math.max, math.min
 local format, lower, find = string.format, string.lower, string.find
 local tinsert, tsort = table.insert, table.sort
 
-local FONT = "Fonts\\FRIZQT__.TTF"
+local function PickHUDFont()
+	if _G.ElvUI then
+		local E = _G.ElvUI[1]
+		if E and E.media and E.media.normFont then return E.media.normFont end
+	end
+	local probe = UIParent:CreateFontString(nil, "OVERLAY")
+	if probe:SetFont("Interface\\AddOns\\ElvUI\\Media\\Fonts\\PTSansNarrow.ttf", 11, "") then
+		probe:Hide()
+		return "Interface\\AddOns\\ElvUI\\Media\\Fonts\\PTSansNarrow.ttf"
+	end
+	probe:Hide()
+	return "Fonts\\ARIALN.TTF"
+end
+
+local FONT = PickHUDFont()
 local WHITE_TEX = "Interface\\Buttons\\WHITE8X8"
-local VISIBLE_ROWS = 12
-local ROW_HEIGHT = 26
+local VISIBLE_ROWS = 10
+local ROW_HEIGHT = 25
 
 -- Major WotLK 3.3.5a Raids for the "WotLK Raids" checklist tab
 -- ICC & RS share 10 (N/H) and 25 (N/H) lockouts in 3.3.5a; ToC has 4 separate lockouts (10N, 10H, 25N, 25H).
@@ -72,11 +86,19 @@ end
 local function GetClassRGB()
 	local _, cf = UnitClass("player")
 	if cf == "PRIEST" then
-		return 0.48, 0.76, 0.98
+		if GetTalentTabInfo then
+			local _, _, p1 = GetTalentTabInfo(1)
+			local _, _, p2 = GetTalentTabInfo(2)
+			local _, _, p3 = GetTalentTabInfo(3)
+			if (p3 or 0) > (p1 or 0) and (p3 or 0) > (p2 or 0) then
+				return 0.68, 0.42, 0.98
+			end
+		end
+		return 0.96, 0.76, 0.26
 	end
 	local c = cf and RAID_CLASS_COLORS and RAID_CLASS_COLORS[cf]
 	if c then return c.r, c.g, c.b end
-	return 0.22, 0.74, 0.97
+	return 0.28, 0.74, 0.98
 end
 
 local function ApplyBox(frame, bgAlpha)
@@ -138,36 +160,56 @@ local function GetCharKey()
 	return name .. " - " .. realm
 end
 
+local function SetHUDFont(fs, size)
+	fs:SetFont(FONT, size, "")
+	fs:SetShadowOffset(1, -1)
+	fs:SetShadowColor(0, 0, 0, 0.85)
+end
+
 local function SetBtnActive(btn, active, accentR, accentG, accentB)
 	btn.activeHighlight = active
+	local r, g, b = accentR or 0.96, accentG or 0.76, accentB or 0.26
 	if active then
-		btn:SetBackdropBorderColor(accentR or 0.30, accentG or 0.72, accentB or 0.88, 1)
-		btn:SetBackdropColor(0.14, 0.20, 0.26, 1)
+		if btn._fill then btn._fill:SetVertexColor(r, g, b, 0.22) end
+		if btn._ul then btn._ul:SetVertexColor(r, g, b, 1.0); btn._ul:Show() end
 		btn.label:SetTextColor(1, 1, 1)
 	else
-		btn:SetBackdropBorderColor(0.18, 0.20, 0.24, 1)
-		btn:SetBackdropColor(0.10, 0.11, 0.14, 0.96)
-		btn.label:SetTextColor(0.74, 0.78, 0.84)
+		if btn._fill then btn._fill:SetVertexColor(1, 1, 1, btn._isTab and 0.02 or 0.055) end
+		if btn._ul then btn._ul:Hide() end
+		btn.label:SetTextColor(0.76, 0.80, 0.87)
 	end
 end
 
 local function CreateMiniButton(parent, width, height, text)
 	local btn = CreateFrame("Button", nil, parent)
 	btn:SetSize(width, height)
-	ApplyBox(btn, 0.96)
-	btn:SetBackdropColor(0.10, 0.11, 0.14, 0.96)
-	btn:SetBackdropBorderColor(0.18, 0.20, 0.24, 1)
+
+	local fill = btn:CreateTexture(nil, "BACKGROUND")
+	fill:SetAllPoints(btn)
+	fill:SetTexture(WHITE_TEX)
+	fill:SetVertexColor(1, 1, 1, 0.04)
+	btn._fill = fill
+
+	local ul = btn:CreateTexture(nil, "OVERLAY")
+	ul:SetHeight(2)
+	ul:SetPoint("BOTTOMLEFT", 2, 0)
+	ul:SetPoint("BOTTOMRIGHT", -2, 0)
+	ul:SetTexture(WHITE_TEX)
+	ul:Hide()
+	btn._ul = ul
 
 	local fs = btn:CreateFontString(nil, "OVERLAY")
-	fs:SetFont(FONT, 10, "")
+	SetHUDFont(fs, 10.5)
 	fs:SetPoint("CENTER", btn, "CENTER", 0, 0)
 	fs:SetText(text or "")
-	fs:SetTextColor(0.84, 0.87, 0.92)
+	fs:SetTextColor(0.76, 0.79, 0.85)
 	btn.label = fs
 
 	btn:SetScript("OnEnter", function(self)
-		self:SetBackdropBorderColor(0.38, 0.44, 0.52, 1)
-		self:SetBackdropColor(0.16, 0.19, 0.24, 1)
+		if not self.activeHighlight then
+			self._fill:SetVertexColor(1, 1, 1, 0.10)
+			self.label:SetTextColor(1, 1, 1)
+		end
 	end)
 	btn:SetScript("OnLeave", function(self)
 		SetBtnActive(self, self.activeHighlight == true, self.ar, self.ag, self.ab)
@@ -366,7 +408,7 @@ function RL:CreateUI()
 	pill:SetBackdropBorderColor(0.24, 0.30, 0.38, 1)
 
 	local pLabel = pill:CreateFontString(nil, "OVERLAY")
-	pLabel:SetFont(FONT, 9.5, "")
+	SetHUDFont(pLabel, 11)
 	pLabel:SetPoint("CENTER", pill, "CENTER", 0, 0)
 	pLabel:SetText("|cffe4e4e7Locks|r |cff71717a(0)|r")
 	pill.label = pLabel
@@ -428,8 +470,8 @@ function RL:CreateUI()
 	end)
 	self.toggleBtn = pill
 
-	-- Main Window
-	local W, H = 585, 434
+	-- Main Ultra-Minimal Compact HUD Window
+	local W, H = 532, 344
 	local f = CreateFrame("Frame", "RaidLockoutFrame", UIParent)
 	f:SetSize(W, H)
 	f:SetPoint("CENTER", UIParent, "CENTER", 0, 30)
@@ -446,18 +488,33 @@ function RL:CreateUI()
 		RaidLockoutDB = RaidLockoutDB or {}
 		RaidLockoutDB.pos = { p, rp, x, y }
 	end)
-	ApplyBox(f, 1.0)
+	ApplyBox(f, 0.97)
+	f:SetBackdropColor(0.045, 0.048, 0.062, 0.97)
+	f:SetBackdropBorderColor(0.14, 0.15, 0.19, 1)
 	f:Hide()
 	tinsert(UISpecialFrames, "RaidLockoutFrame")
 	self.frame = f
 
+	local cr, cg, cb = GetClassRGB()
+	local bgGrad = f:CreateTexture(nil, "BACKGROUND")
+	bgGrad:SetPoint("TOPLEFT", 1, -1)
+	bgGrad:SetPoint("BOTTOMRIGHT", -1, 1)
+	bgGrad:SetTexture(WHITE_TEX)
+	bgGrad:SetGradientAlpha("VERTICAL", 0.032, 0.034, 0.046, 0.95, 0.072, 0.076, 0.098, 0.95)
+
+	local topGlow = f:CreateTexture(nil, "BORDER")
+	topGlow:SetHeight(36)
+	topGlow:SetPoint("TOPLEFT", 1, -1)
+	topGlow:SetPoint("TOPRIGHT", -1, -1)
+	topGlow:SetTexture(WHITE_TEX)
+	topGlow:SetGradientAlpha("VERTICAL", cr, cg, cb, 0.0, cr, cg, cb, 0.14)
+
 	local stripe = f:CreateTexture(nil, "OVERLAY")
-	stripe:SetHeight(2)
+	stripe:SetHeight(1)
 	stripe:SetPoint("TOPLEFT", 1, -1)
 	stripe:SetPoint("TOPRIGHT", -1, -1)
 	stripe:SetTexture(WHITE_TEX)
-	local cr, cg, cb = GetClassRGB()
-	stripe:SetVertexColor(cr, cg, cb, 1)
+	stripe:SetVertexColor(cr, cg, cb, 0.95)
 
 	-- Only tick countdowns while the window is open
 	local tickAccum = 0
@@ -474,59 +531,61 @@ function RL:CreateUI()
 		RL:RefreshUI()
 	end)
 
-	-- Header Bar
-	local hdr = CreateFrame("Frame", nil, f)
-	hdr:SetHeight(28)
-	hdr:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -3)
-	hdr:SetPoint("TOPRIGHT", f, "TOPRIGHT", -1, -3)
-	ApplyBox(hdr, 1)
-	hdr:SetBackdropColor(0.047, 0.047, 0.059, 1)
-	hdr:SetBackdropBorderColor(0.12, 0.125, 0.155, 1)
-
-	local title = hdr:CreateFontString(nil, "OVERLAY")
-	title:SetFont(FONT, 12.5, "")
-	title:SetPoint("LEFT", hdr, "LEFT", 12, 0)
+	-- Borderless Top Header Row
+	local title = f:CreateFontString(nil, "OVERLAY")
+	SetHUDFont(title, 13.5)
+	title:SetPoint("TOPLEFT", 12, -9)
 	title:SetText("|cfffafafaRaidLockout|r")
 
-	local summaryFS = hdr:CreateFontString(nil, "OVERLAY")
-	summaryFS:SetFont(FONT, 10, "")
-	summaryFS:SetPoint("LEFT", title, "RIGHT", 12, 0)
+	local summaryFS = f:CreateFontString(nil, "OVERLAY")
+	SetHUDFont(summaryFS, 10.5)
+	summaryFS:SetPoint("LEFT", title, "RIGHT", 10, 0)
 	self.summaryFS = summaryFS
 
-	local closeBtn = CreateMiniButton(hdr, 20, 20, "X")
-	closeBtn:SetPoint("RIGHT", hdr, "RIGHT", -6, 0)
-	closeBtn.label:SetTextColor(0.76, 0.78, 0.84)
-	closeBtn:SetScript("OnEnter", function(self)
-		self:SetBackdropColor(0.28, 0.12, 0.14, 1)
-		self:SetBackdropBorderColor(0.55, 0.22, 0.24, 1)
-		self.label:SetTextColor(1, 0.85, 0.85)
-	end)
-	closeBtn:SetScript("OnLeave", function(self)
-		self:SetBackdropColor(0.08, 0.085, 0.105, 1)
-		self:SetBackdropBorderColor(0.18, 0.20, 0.24, 1)
-		self.label:SetTextColor(0.76, 0.78, 0.84)
-	end)
+	local closeBtn = CreateFrame("Button", nil, f)
+	closeBtn:SetSize(20, 20)
+	closeBtn:SetPoint("TOPRIGHT", -7, -6)
+	local cBg = closeBtn:CreateTexture(nil, "BACKGROUND")
+	cBg:SetAllPoints(closeBtn)
+	cBg:SetTexture(WHITE_TEX)
+	cBg:SetVertexColor(0.85, 0.22, 0.24, 0)
+	local cFS = closeBtn:CreateFontString(nil, "OVERLAY")
+	SetHUDFont(cFS, 13)
+	cFS:SetPoint("CENTER", 0, 0)
+	cFS:SetText("×")
+	cFS:SetTextColor(0.55, 0.58, 0.66)
+	closeBtn:SetScript("OnEnter", function() cBg:SetVertexColor(0.85, 0.22, 0.24, 0.24); cFS:SetTextColor(1, 0.55, 0.55) end)
+	closeBtn:SetScript("OnLeave", function() cBg:SetVertexColor(0.85, 0.22, 0.24, 0); cFS:SetTextColor(0.55, 0.58, 0.66) end)
 	closeBtn:SetScript("OnClick", function() f:Hide() end)
 
-	local refBtn = CreateMiniButton(hdr, 60, 20, "Refresh")
+	local refBtn = CreateMiniButton(f, 54, 20, "Refresh")
 	refBtn:SetPoint("RIGHT", closeBtn, "LEFT", -4, 0)
 	refBtn:SetScript("OnClick", function()
 		RL:RequestUpdate(true)
 		RL:ScanInstances()
 	end)
 
-	-- Filter Tabs Row
+	local hLine = f:CreateTexture(nil, "ARTWORK")
+	hLine:SetHeight(1)
+	hLine:SetPoint("TOPLEFT", 0, -31)
+	hLine:SetPoint("TOPRIGHT", 0, -31)
+	hLine:SetTexture(WHITE_TEX)
+	hLine:SetVertexColor(1, 1, 1, 0.06)
+
+	-- Clean Borderless Underline Filter Tabs
 	local tabs = {
-		{ key = "ALL",       label = "All Saved",       w = 78, r = 0.30, g = 0.72, b = 0.88 },
-		{ key = "LOCKED",    label = "Locked (Active)", w = 104, r = 0.90, g = 0.32, b = 0.32 },
-		{ key = "EXPIRED",   label = "Expired (Open)",  w = 100, r = 0.30, g = 0.80, b = 0.45 },
-		{ key = "CHECKLIST", label = "WotLK Raids",     w = 92, r = 0.95, g = 0.78, b = 0.25 },
+		{ key = "ALL",       label = "All",         w = 42, r = cr,   g = cg,   b = cb },
+		{ key = "LOCKED",    label = "Locked",      w = 58, r = 0.95, g = 0.36, b = 0.38 },
+		{ key = "EXPIRED",   label = "Open",        w = 52, r = 0.28, g = 0.84, b = 0.48 },
+		{ key = "CHECKLIST", label = "WotLK Raids", w = 84, r = 0.96, g = 0.78, b = 0.24 },
 	}
 	self.tabButtons = {}
 	local tx = 10
 	for _, tDef in ipairs(tabs) do
 		local b = CreateMiniButton(f, tDef.w, 22, tDef.label)
-		b:SetPoint("TOPLEFT", f, "TOPLEFT", tx, -36)
+		b._isTab = true
+		b._fill:SetVertexColor(1, 1, 1, 0)
+		b:SetPoint("TOPLEFT", f, "TOPLEFT", tx, -34)
 		b.tabKey = tDef.key
 		b.ar, b.ag, b.ab = tDef.r, tDef.g, tDef.b
 		b:SetScript("OnClick", function()
@@ -539,9 +598,10 @@ function RL:CreateUI()
 		tx = tx + tDef.w + 4
 	end
 
-	-- 5-man Heroics Toggle Button on the right
-	local hcBtn = CreateMiniButton(f, 118, 22, "5m Heroics: OFF")
-	hcBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -10, -36)
+	-- Compact 5-man Heroics Toggle on right
+	local hcBtn = CreateMiniButton(f, 88, 20, "5m HC: OFF")
+	hcBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -10, -35)
+	hcBtn.ar, hcBtn.ag, hcBtn.ab = 0.95, 0.72, 0.24
 	hcBtn:SetScript("OnClick", function()
 		RL.showHeroics = not RL.showHeroics
 		RaidLockoutDB = RaidLockoutDB or {}
@@ -552,34 +612,36 @@ function RL:CreateUI()
 	end)
 	self.hcBtn = hcBtn
 
-	-- Column Header Bar
+	-- Hairline Column Header (Zero Box!)
 	local colBar = CreateFrame("Frame", nil, f)
-	colBar:SetSize(W - 20, 20)
-	colBar:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -64)
-	ApplyBox(colBar, 1)
-	colBar:SetBackdropColor(0.10, 0.12, 0.17, 1)
+	colBar:SetSize(W - 20, 18)
+	colBar:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -61)
+	local colLine = colBar:CreateTexture(nil, "ARTWORK")
+	colLine:SetHeight(1)
+	colLine:SetPoint("BOTTOMLEFT", 0, 0)
+	colLine:SetPoint("BOTTOMRIGHT", 0, 0)
+	colLine:SetTexture(WHITE_TEX)
+	colLine:SetVertexColor(1, 1, 1, 0.08)
 
 	local COLS = {
-		{ x = 10,  label = "Raid / Instance" },
-		{ x = 228, label = "Mode" },
-		{ x = 282, label = "Status" },
-		{ x = 392, label = "Resets In" },
-		{ x = 492, label = "Action" },
+		{ x = 8,   label = "RAID / INSTANCE" },
+		{ x = 212, label = "MODE" },
+		{ x = 262, label = "STATUS" },
+		{ x = 358, label = "RESETS" },
+		{ x = 448, label = "ACTION" },
 	}
 	for _, c in ipairs(COLS) do
 		local fs = colBar:CreateFontString(nil, "OVERLAY")
-		fs:SetFont(FONT, 10, "")
-		fs:SetPoint("LEFT", colBar, "LEFT", c.x, 0)
-		fs:SetTextColor(0.60, 0.66, 0.74)
+		SetHUDFont(fs, 9)
+		fs:SetPoint("LEFT", colBar, "LEFT", c.x, 1)
+		fs:SetTextColor(0.46, 0.50, 0.58)
 		fs:SetText(c.label)
 	end
 
-	-- List Container
+	-- Borderless List Container (directly on gradient HUD canvas!)
 	local listBox = CreateFrame("Frame", nil, f)
-	listBox:SetSize(W - 20, VISIBLE_ROWS * ROW_HEIGHT + 4)
+	listBox:SetSize(W - 20, VISIBLE_ROWS * ROW_HEIGHT + 2)
 	listBox:SetPoint("TOPLEFT", colBar, "BOTTOMLEFT", 0, -2)
-	ApplyBox(listBox, 1.0)
-	listBox:SetBackdropColor(0.05, 0.05, 0.07, 1.0)
 
 	local function HandleScroll(_, delta)
 		local rowsData = RL:BuildDisplayRows()
@@ -625,12 +687,12 @@ function RL:CreateUI()
 	emptyFS:SetTextColor(0.50, 0.58, 0.66)
 	self.emptyFS = emptyFS
 
-	-- Pooled Row Frames
+	-- Pooled Row Frames (clean borderless rows directly on HUD canvas)
 	self.rows = {}
 	for i = 1, VISIBLE_ROWS do
 		local row = CreateFrame("Frame", nil, listBox)
-		row:SetSize(W - 34, ROW_HEIGHT)
-		row:SetPoint("TOPLEFT", listBox, "TOPLEFT", 2, -2 - (i - 1) * ROW_HEIGHT)
+		row:SetSize(W - 30, ROW_HEIGHT)
+		row:SetPoint("TOPLEFT", listBox, "TOPLEFT", 0, -1 - (i - 1) * ROW_HEIGHT)
 		row:EnableMouse(true)
 		row:EnableMouseWheel(true)
 		row:SetScript("OnMouseWheel", HandleScroll)
@@ -641,9 +703,9 @@ function RL:CreateUI()
 		bg:SetTexture(WHITE_TEX)
 		row.bg = bg
 
-		-- Left status color bar (4px)
+		-- Slim 2px status indicator bar
 		local bar = row:CreateTexture(nil, "ARTWORK")
-		bar:SetSize(4, ROW_HEIGHT - 2)
+		bar:SetSize(2, ROW_HEIGHT - 4)
 		bar:SetPoint("LEFT", row, "LEFT", 0, 0)
 		bar:SetTexture(WHITE_TEX)
 		row.bar = bar
@@ -653,39 +715,39 @@ function RL:CreateUI()
 		hLine:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 0, 0)
 		hLine:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", 0, 0)
 		hLine:SetTexture(WHITE_TEX)
-		hLine:SetVertexColor(0.13, 0.15, 0.19, 0.85)
+		hLine:SetVertexColor(1, 1, 1, 0.04)
 
 		local nameFS = row:CreateFontString(nil, "OVERLAY")
-		nameFS:SetFont(FONT, 10, "OUTLINE")
-		nameFS:SetPoint("LEFT", row, "LEFT", 10, 0)
-		nameFS:SetWidth(214)
+		SetHUDFont(nameFS, 11)
+		nameFS:SetPoint("LEFT", row, "LEFT", 8, 0)
+		nameFS:SetWidth(200)
 		nameFS:SetJustifyH("LEFT")
 		if nameFS.SetWordWrap then nameFS:SetWordWrap(false) end
 		row.nameFS = nameFS
 
 		local diffFS = row:CreateFontString(nil, "OVERLAY")
-		diffFS:SetFont(FONT, 10, "OUTLINE")
-		diffFS:SetPoint("LEFT", row, "LEFT", 226, 0)
-		diffFS:SetWidth(52)
+		SetHUDFont(diffFS, 10.5)
+		diffFS:SetPoint("LEFT", row, "LEFT", 212, 0)
+		diffFS:SetWidth(46)
 		diffFS:SetJustifyH("LEFT")
 		row.diffFS = diffFS
 
 		local statusFS = row:CreateFontString(nil, "OVERLAY")
-		statusFS:SetFont(FONT, 10, "OUTLINE")
-		statusFS:SetPoint("LEFT", row, "LEFT", 282, 0)
-		statusFS:SetWidth(108)
+		SetHUDFont(statusFS, 10.5)
+		statusFS:SetPoint("LEFT", row, "LEFT", 262, 0)
+		statusFS:SetWidth(92)
 		statusFS:SetJustifyH("LEFT")
 		row.statusFS = statusFS
 
 		local timeFS = row:CreateFontString(nil, "OVERLAY")
-		timeFS:SetFont(FONT, 10, "")
-		timeFS:SetPoint("LEFT", row, "LEFT", 392, 0)
-		timeFS:SetWidth(94)
+		SetHUDFont(timeFS, 10.5)
+		timeFS:SetPoint("LEFT", row, "LEFT", 358, 0)
+		timeFS:SetWidth(84)
 		timeFS:SetJustifyH("LEFT")
 		row.timeFS = timeFS
 
-		local extBtn = CreateMiniButton(row, 62, 19, "Extend")
-		extBtn:SetPoint("RIGHT", row, "RIGHT", -4, 0)
+		local extBtn = CreateMiniButton(row, 54, 18, "Extend")
+		extBtn:SetPoint("RIGHT", row, "RIGHT", -2, 0)
 		extBtn:EnableMouseWheel(true)
 		extBtn:SetScript("OnMouseWheel", HandleScroll)
 		extBtn:SetScript("OnClick", function()
@@ -699,22 +761,21 @@ function RL:CreateUI()
 		row.extBtn = extBtn
 
 		row:SetScript("OnEnter", function(self)
-			self.bg:SetVertexColor(0.14, 0.20, 0.28, 0.92)
+			self.bg:SetVertexColor(1, 1, 1, 0.08)
 			local d = self.data
 			if d then
 				GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-				GameTooltip:SetText(d.title .. " (" .. d.diffTag .. ")", 0, 0.9, 1)
+				GameTooltip:SetText(d.title .. " (" .. d.diffTag .. ")", 1, 1, 1)
 				if d.kind == "LOCKED" then
-					GameTooltip:AddLine("Status: ACTIVE LOCKOUT (Cannot join a fresh run)", 1, 0.35, 0.35)
-					GameTooltip:AddLine("Resets in: " .. d.timeText, 1, 0.85, 0.35)
+					GameTooltip:AddLine("Status: ACTIVE LOCKOUT", 0.98, 0.44, 0.44)
+					GameTooltip:AddLine("Resets in: " .. d.timeText, 0.98, 0.80, 0.25)
 					if d.inst and d.inst.id and d.inst.id > 0 then
-						GameTooltip:AddLine("Lockout ID: " .. tostring(d.inst.id), 0.75, 0.80, 0.86)
+						GameTooltip:AddLine("ID: " .. tostring(d.inst.id), 0.65, 0.68, 0.74)
 					end
 				elseif d.kind == "EXPIRED" then
-					GameTooltip:AddLine("Status: EXPIRED (Safe to join a fresh run!)", 0.35, 1, 0.50)
-					GameTooltip:AddLine("This old ID is no longer active. You can ignore it or click Extend to keep the old progress.", 0.8, 0.84, 0.88, true)
+					GameTooltip:AddLine("Status: EXPIRED (Open to run)", 0.30, 0.88, 0.50)
 				else
-					GameTooltip:AddLine("Status: OPEN (Available this week!)", 0.35, 1, 0.50)
+					GameTooltip:AddLine("Status: OPEN (Available this week)", 0.30, 0.88, 0.50)
 				end
 				GameTooltip:Show()
 			end
@@ -727,20 +788,6 @@ function RL:CreateUI()
 		row:Hide()
 		self.rows[i] = row
 	end
-
-	-- Clean Footer Bar (guaranteed clearance below listBox)
-	local footLine = f:CreateTexture(nil, "OVERLAY")
-	footLine:SetHeight(1)
-	footLine:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 10, 26)
-	footLine:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -10, 26)
-	footLine:SetTexture(WHITE_TEX)
-	footLine:SetVertexColor(0.14, 0.15, 0.19, 1)
-
-	local footFS = f:CreateFontString(nil, "OVERLAY")
-	footFS:SetFont(FONT, 9.5, "")
-	footFS:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 12, 9)
-	footFS:SetTextColor(0.54, 0.58, 0.66)
-	footFS:SetText("|cfff87171Red|r = Locked   •   |cff4ade80Green|r = Expired / Open   •   |cff9ca3af/rlock|r")
 
 	self:UpdateTabStyles()
 	self:UpdateHeroicBtn()
@@ -755,25 +802,25 @@ end
 
 function RL:UpdateHeroicBtn()
 	if not self.hcBtn then return end
-	self.hcBtn.label:SetText(self.showHeroics and "5m Heroics: ON" or "5m Heroics: OFF")
-	SetBtnActive(self.hcBtn, self.showHeroics, 0.90, 0.68, 0.25)
+	self.hcBtn.label:SetText(self.showHeroics and "5m HC: |cff4ade80ON|r" or "5m HC: |cff71717aOFF|r")
+	SetBtnActive(self.hcBtn, self.showHeroics, 0.28, 0.84, 0.48)
 end
 
 function RL:ApplyRowColors(row)
 	local d = row and row.data
 	if not d then return end
 	if d.kind == "LOCKED" then
-		row.bg:SetVertexColor(0.22, 0.07, 0.08, 0.82)
-		row.bar:SetVertexColor(0.95, 0.28, 0.28, 1)
+		row.bg:SetVertexColor(0.95, 0.24, 0.26, 0.11)
+		row.bar:SetVertexColor(0.96, 0.34, 0.36, 0.95)
 	elseif d.kind == "EXPIRED" or d.kind == "OPEN" then
-		row.bg:SetVertexColor(0.06, 0.16, 0.10, 0.74)
-		row.bar:SetVertexColor(0.26, 0.85, 0.45, 1)
+		row.bg:SetVertexColor(0.22, 0.84, 0.46, 0.08)
+		row.bar:SetVertexColor(0.28, 0.84, 0.48, 0.90)
 	elseif row.even then
-		row.bg:SetVertexColor(0.08, 0.09, 0.12, 0.85)
-		row.bar:SetVertexColor(0.25, 0.28, 0.34, 1)
+		row.bg:SetVertexColor(1, 1, 1, 0.025)
+		row.bar:SetVertexColor(0.30, 0.34, 0.42, 0.45)
 	else
-		row.bg:SetVertexColor(0.05, 0.06, 0.08, 0.85)
-		row.bar:SetVertexColor(0.25, 0.28, 0.34, 1)
+		row.bg:SetVertexColor(0, 0, 0, 0)
+		row.bar:SetVertexColor(0.30, 0.34, 0.42, 0.45)
 	end
 end
 
@@ -781,7 +828,13 @@ function RL:RefreshUI()
 	local lockedRaids, expiredRaids, lockedHeroics = self:GetCounts()
 
 	if self.toggleBtn then
-		if lockedRaids > 0 then
+		if self.toggleBtn._ndDocked then
+			if lockedRaids > 0 then
+				self.toggleBtn.label:SetText(format("|cfff87171%d|r", lockedRaids))
+			else
+				self.toggleBtn.label:SetText("|cff4ade800|r")
+			end
+		elseif lockedRaids > 0 then
 			self.toggleBtn.label:SetText(format("|cffe4e4e7Locks|r |cfff87171(%d)|r", lockedRaids))
 		else
 			self.toggleBtn.label:SetText("|cffe4e4e7Locks|r |cff4ade80(0)|r")
