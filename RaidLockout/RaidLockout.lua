@@ -71,6 +71,9 @@ end
 
 local function GetClassRGB()
 	local _, cf = UnitClass("player")
+	if cf == "PRIEST" then
+		return 0.48, 0.76, 0.98
+	end
 	local c = cf and RAID_CLASS_COLORS and RAID_CLASS_COLORS[cf]
 	if c then return c.r, c.g, c.b end
 	return 0.22, 0.74, 0.97
@@ -426,7 +429,7 @@ function RL:CreateUI()
 	self.toggleBtn = pill
 
 	-- Main Window
-	local W, H = 585, 412
+	local W, H = 585, 434
 	local f = CreateFrame("Frame", "RaidLockoutFrame", UIParent)
 	f:SetSize(W, H)
 	f:SetPoint("CENTER", UIParent, "CENTER", 0, 30)
@@ -490,9 +493,19 @@ function RL:CreateUI()
 	summaryFS:SetPoint("LEFT", title, "RIGHT", 12, 0)
 	self.summaryFS = summaryFS
 
-	local closeBtn = CreateMiniButton(hdr, 22, 20, "X")
-	closeBtn:SetPoint("RIGHT", hdr, "RIGHT", -5, 0)
-	closeBtn.label:SetTextColor(1, 0.42, 0.42)
+	local closeBtn = CreateMiniButton(hdr, 20, 20, "X")
+	closeBtn:SetPoint("RIGHT", hdr, "RIGHT", -6, 0)
+	closeBtn.label:SetTextColor(0.76, 0.78, 0.84)
+	closeBtn:SetScript("OnEnter", function(self)
+		self:SetBackdropColor(0.28, 0.12, 0.14, 1)
+		self:SetBackdropBorderColor(0.55, 0.22, 0.24, 1)
+		self.label:SetTextColor(1, 0.85, 0.85)
+	end)
+	closeBtn:SetScript("OnLeave", function(self)
+		self:SetBackdropColor(0.08, 0.085, 0.105, 1)
+		self:SetBackdropBorderColor(0.18, 0.20, 0.24, 1)
+		self.label:SetTextColor(0.76, 0.78, 0.84)
+	end)
 	closeBtn:SetScript("OnClick", function() f:Hide() end)
 
 	local refBtn = CreateMiniButton(hdr, 60, 20, "Refresh")
@@ -715,12 +728,19 @@ function RL:CreateUI()
 		self.rows[i] = row
 	end
 
-	-- Footer hint
+	-- Clean Footer Bar (guaranteed clearance below listBox)
+	local footLine = f:CreateTexture(nil, "OVERLAY")
+	footLine:SetHeight(1)
+	footLine:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 10, 26)
+	footLine:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -10, 26)
+	footLine:SetTexture(WHITE_TEX)
+	footLine:SetVertexColor(0.14, 0.15, 0.19, 1)
+
 	local footFS = f:CreateFontString(nil, "OVERLAY")
-	footFS:SetFont(FONT, 9, "")
-	footFS:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 12, 8)
-	footFS:SetTextColor(0.55, 0.62, 0.70)
-	footFS:SetText("|cffff5555Red|r = Locked (saved)  •  |cff44dd77Green|r = Expired / Open to run  •  |cff00e5ff/rlock|r to toggle")
+	footFS:SetFont(FONT, 9.5, "")
+	footFS:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 12, 9)
+	footFS:SetTextColor(0.54, 0.58, 0.66)
+	footFS:SetText("|cfff87171Red|r = Locked   •   |cff4ade80Green|r = Expired / Open   •   |cff9ca3af/rlock|r")
 
 	self:UpdateTabStyles()
 	self:UpdateHeroicBtn()
