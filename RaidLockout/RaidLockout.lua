@@ -461,7 +461,10 @@ function RL:CreateUI()
 		end
 
 		GameTooltip:AddLine(" ")
-		GameTooltip:AddLine("Left-Click: Open / Close  •  Drag: Move", 0.55, 0.62, 0.70)
+		GameTooltip:AddLine("|cff9ca3afLeft-Click:|r Open / Close", 1, 1, 1)
+		if self._ndFloatPod or not self._ndDocked then
+			GameTooltip:AddLine("|cff9ca3afDrag:|r Move anywhere", 1, 1, 1)
+		end
 		GameTooltip:Show()
 	end)
 	pill:SetScript("OnLeave", function(self)
